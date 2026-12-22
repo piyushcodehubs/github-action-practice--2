@@ -3,7 +3,7 @@ services:
     build:
       context: .
     container_name: django-web
-    image: django-im 
+    image: piyushvers/django-web:latest
     ports:
       - "8000:8000"
     restart: always
