@@ -66,3 +66,8 @@ jobs:
           context: .
           push: true
           tags: piyushvers/django-web:latest
+      
+  deploy:
+    needs: [build,lint-check, docker-push]
+    uses: ./.github\workflows\cd.yml
+    secrets: inherit
