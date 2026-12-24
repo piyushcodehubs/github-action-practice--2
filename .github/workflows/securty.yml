@@ -1,0 +1,115 @@
+
+name: security
+
+on:
+  push:
+    branches:
+      - feature
+
+jobs:
+  securitychecks:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install ruff
+
+      - name: Django Check
+        id: django_check
+        continue-on-error: true
+        run: |
+          python manage.py check 2>&1 | tee django-check-report.txt
+
+      - name: Django Test
+        id: django_test
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          python manage.py test 2>&1 | tee django-test-report.txt
+
+      - name: Upload Django Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: django-test-reports
+          path: |
+            django-check-report.txt
+            django-test-report.txt
+          if-no-files-found: warn
+
+      - name: Fail if Django checks failed
+        if: steps.django_check.outcome == 'failure' || steps.django_test.outcome == 'failure'
+        run: exit 1
+
+
+  Dockercheck:
+    needs: [securitychecks]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build Docker Image
+        run: |
+          docker build -t piyushvers/django-web:${{ github.sha }} .
+
+      - name: Trivy Vulnerability Scan
+        id: trivy
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: piyushvers/django-web:${{ github.sha }}
+          format: json
+          output: trivy-report.json
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: 'os,library'
+          severity: 'CRITICAL,HIGH'
+
+      - name: Upload Trivy Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-security-report
+          path: trivy-report.json
+          if-no-files-found: warn
+
+      - name: Fail if vulnerabilities found
+        if: steps.trivy.outcome == 'failure'
+        run: exit 1
+
+
+  Dockerpush:
+    needs: [securitychecks, Dockercheck]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Docker Login
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Build and Push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            piyushvers/django-web:latest
+            piyushvers/django-web:${{ github.sha }}
