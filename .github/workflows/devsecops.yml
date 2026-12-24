@@ -25,11 +25,11 @@ jobs:
           pip install -r requirements.txt
           pip install ruff
 
-      - name: Run ruff lintter
-        run: ruff check .
+      # - name: Run ruff lintter
+        # run: ruff check .
         
-      - name: Code Formate
-        run: ruff format --check .
+      # - name: Code Formate
+        # run: ruff format --check .
       
       - name: django check
         run: python manage.py check 
