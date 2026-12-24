@@ -53,8 +53,6 @@ jobs:
           password: ${{ secrets.DOCKER_PASSWORD }}
         
 
-      - name: Docker build
-        run: docker -t build piyushvers/django-web:latest .
       
       - name: Build an image from Dockerfile
         run: docker build -t piyushvers/django-web:latest .
